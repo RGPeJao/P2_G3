@@ -65,9 +65,7 @@ int ler_leituras(float temperaturas[], int max_leituras) {
             limpar_buffer_entrada();
             continue;
         }
-
-        limpar_buffer_entrada();
-
+        
         if (valor_sensor == SENTINELA) {
             break;
         }
