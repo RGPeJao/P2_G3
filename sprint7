@@ -6,7 +6,6 @@
 #define tamLinha 256
 #define tamNome 32
 
-/* Ficha técnica de um sensor */
 struct Sensor {
     char nome[tamNome];
     float ganho;
@@ -15,7 +14,6 @@ struct Sensor {
     float tempMax;   /* fim da gama de funcionamento */
 };
 
-/* Uma leitura registada (guarda o índice do sensor na tabela) */
 struct Leitura {
     int sensor;
     int instante;
@@ -23,7 +21,6 @@ struct Leitura {
     float temp;
 };
 
-/* Estatísticas de um sensor */
 struct Estatisticas {
     int n;
     float min;
@@ -32,7 +29,6 @@ struct Estatisticas {
     float desvio;
 };
 
-/* Devolve o índice do sensor na tabela, ou -1 se não existir */
 int procurarSensor(const struct Sensor sensores[], int nSensores, const char nome[]) {
     for (int i = 0; i < nSensores; i++) {
         if (strcmp(sensores[i].nome, nome) == 0) {
@@ -46,13 +42,10 @@ float converter(int x, struct Sensor s) {
     return s.ganho * x / 1023.0 + s.desvio;
 }
 
-/* Devolve 1 se a temperatura está dentro da gama deste sensor */
 int temperaturaValida(float temp, struct Sensor s) {
     return temp >= s.tempMin && temp <= s.tempMax;
 }
 
-/* Lê linhas "SENSOR INSTANTE VALOR" até FIM, fim de ficheiro ou limite.
-   Devolve o número de leituras guardadas. */
 int lerLeituras(struct Leitura leituras[], int max,
                 const struct Sensor sensores[], int nSensores) {
     char linha[tamLinha];
@@ -62,7 +55,6 @@ int lerLeituras(struct Leitura leituras[], int max,
     int n = 0;
 
     while (n < max && fgets(linha, tamLinha, stdin) != NULL) {
-        /* o %c final serve para detetar lixo depois do valor */
         int campos = sscanf(linha, "%31s %d %d %c", nome, &instante, &valor, &resto);
 
         if (campos == 1 && strcmp(nome, "FIM") == 0) {
@@ -102,7 +94,6 @@ int lerLeituras(struct Leitura leituras[], int max,
     return n;
 }
 
-/* Calcula as estatísticas das leituras do sensor de índice s */
 struct Estatisticas calcularEstatisticas(const struct Leitura leituras[], int n, int s) {
     struct Estatisticas e;
     float soma = 0;
@@ -166,8 +157,7 @@ void apresentarEstatisticas(const struct Leitura leituras[], int n,
 }
 
 int main() {
-    /* Único ponto com os sensores conhecidos: para acrescentar um sensor,
-       basta uma ficha nova (nome, ganho, desvio, temp. mínima, temp. máxima) */
+  
     struct Sensor sensores[] = {
         {"TEMP1", 260, -20, -10, 190},
         {"TEMP2", 250, -15,   0, 150},
