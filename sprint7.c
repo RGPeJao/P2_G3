@@ -10,8 +10,8 @@ struct Sensor {
     char nome[tamNome];
     float ganho;
     float desvio;
-    float tempMin;   /* início da gama de funcionamento */
-    float tempMax;   /* fim da gama de funcionamento */
+    float tempMin;
+    float tempMax;
 };
 
 struct Leitura {
@@ -145,7 +145,7 @@ void apresentarEstatisticas(const struct Leitura leituras[], int n,
                             const struct Sensor sensores[], int nSensores) {
     for (int s = 0; s < nSensores; s++) {
         struct Estatisticas e = calcularEstatisticas(leituras, n, s);
-        if (e.n == 0) continue;   /* sensor sem leituras */
+        if (e.n == 0) continue;
 
         printf("\nSensor %s\n", sensores[s].nome);
         printf("Número de valores lidos: %d\n", e.n);
