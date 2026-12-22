@@ -71,14 +71,14 @@ int lerSensores(struct Sensor **sensores) {
 
         if (n == cap) {
             int novaCap = (cap == 0) ? 4 : cap * 2;
-            struct Sensor *tmp = realloc(lista, novaCap * sizeof(struct Sensor));
-            if (tmp == NULL) {
+            struct Sensor *novo = realloc(lista, (size_t)novaCap * sizeof(struct Sensor));
+            if (novo == NULL) {
                 fprintf(stderr, "Sem memória para guardar mais sensores\n");
                 free(lista);
                 fclose(f);
                 return 0;
             }
-            lista = tmp;
+            lista = novo;
             cap = novaCap;
         }
 
@@ -107,15 +107,16 @@ int procurarSensor(const struct Sensor sensores[], int nSensores, const char nom
     return -1;
 }
 
-float converter(int x, struct Sensor s) {
-    return s.ganho * x / 1023.0 + s.desvio;
+float conversor(int x, struct Sensor s) {
+    return (float)(s.ganho * x / 1023.0 + s.desvio);
 }
 
 int temperaturaValida(float temp, struct Sensor s) {
     return temp >= s.tempMin && temp <= s.tempMax;
 }
 
-int lerLeituras(FILE *f, struct Leitura **leituras, int *n, int *cap,
+int lerLeituras(FILE *f, const char nomeFich[],
+                struct Leitura **leituras, int *n, int *cap,
                 const struct Sensor sensores[], int nSensores) {
     char linha[tamLinha];
     char nome[tamNome];
@@ -127,7 +128,7 @@ int lerLeituras(FILE *f, struct Leitura **leituras, int *n, int *cap,
     }
     linha[strcspn(linha, "\r\n")] = '\0';
     if (strcmp(linha, "sensor,instante,valor") != 0) {
-        fprintf(stderr, "Cabeçalho inválido no ficheiro de dados\n");
+        fprintf(stderr, "Cabeçalho inválido em %s\n", nomeFich);
         return -1;
     }
 
@@ -139,7 +140,7 @@ int lerLeituras(FILE *f, struct Leitura **leituras, int *n, int *cap,
             break;
         }
 
-        if (campos < 1) {
+        if (campos != 3) {
             printf("Linha inválida\n");
             continue;
         }
@@ -150,12 +151,7 @@ int lerLeituras(FILE *f, struct Leitura **leituras, int *n, int *cap,
             continue;
         }
 
-        if (campos != 3) {
-            printf("Linha inválida\n");
-            continue;
-        }
-
-        float temp = converter(valor, sensores[s]);
+        float temp = conversor(valor, sensores[s]);
         if (!temperaturaValida(temp, sensores[s])) {
             printf("Valor fora da gama\n");
             continue;
@@ -163,12 +159,12 @@ int lerLeituras(FILE *f, struct Leitura **leituras, int *n, int *cap,
 
         if (*n == *cap) {
             int novaCap = (*cap == 0) ? 16 : (*cap) * 2;
-            struct Leitura *tmp = realloc(*leituras, novaCap * sizeof(struct Leitura));
-            if (tmp == NULL) {
+            struct Leitura *novo = realloc(*leituras, (size_t)novaCap * sizeof(struct Leitura));
+            if (novo == NULL) {
                 fprintf(stderr, "Sem memória para guardar mais leituras\n");
                 return -2;
             }
-            *leituras = tmp;
+            *leituras = novo;
             *cap = novaCap;
         }
 
@@ -184,13 +180,13 @@ int lerLeituras(FILE *f, struct Leitura **leituras, int *n, int *cap,
 }
 
 struct Estatisticas calcularEstatisticas(const struct Leitura leituras[], int n, int s) {
-    struct Estatisticas e;
-    double soma = 0;
-    e.n = 0;
+    struct Estatisticas e = {0};
+    double soma = 0.0;
 
     for (int i = 0; i < n; i++) {
-        if (leituras[i].sensor != s) continue;
-
+        if (leituras[i].sensor != s) {
+            continue;
+        }
         if (e.n == 0) {
             e.min = leituras[i].temp;
             e.max = leituras[i].temp;
@@ -206,20 +202,24 @@ struct Estatisticas calcularEstatisticas(const struct Leitura leituras[], int n,
         return e;
     }
 
-    e.media = soma / e.n;
+    double media = soma / e.n;
+    e.media = (float)media;
 
-    double somaQuadrados = 0;
+    double somaQuadrados = 0.0;
     for (int i = 0; i < n; i++) {
-        if (leituras[i].sensor != s) continue;
-        double dif = leituras[i].temp - e.media;
+        if (leituras[i].sensor != s) {
+            continue;
+        }
+        double dif = leituras[i].temp - media;
         somaQuadrados += dif * dif;
     }
-    e.desvio = sqrt(somaQuadrados / e.n);
+    e.desvio = (float)sqrt(somaQuadrados / e.n);
 
     return e;
 }
 
-void apresentarLeituras(const struct Leitura leituras[], int n, const struct Sensor sensores[]) {
+void apresentarLeituras(const struct Leitura leituras[], int n,
+                        const struct Sensor sensores[]) {
     printf("\nLeituras registadas (sensor instante: valor -> temperatura):\n");
     for (int i = 0; i < n; i++) {
         printf("%s %d: %3d -> %6.2f\n",
@@ -234,19 +234,20 @@ void apresentarEstatisticas(const struct Leitura leituras[], int n,
                             const struct Sensor sensores[], int nSensores) {
     for (int s = 0; s < nSensores; s++) {
         struct Estatisticas e = calcularEstatisticas(leituras, n, s);
-        if (e.n == 0) continue;
+        if (e.n == 0) {
+            continue;
+        }
 
         printf("\nSensor %s\n", sensores[s].nome);
         printf("Número de valores lidos: %d\n", e.n);
-        printf("Temperatura mínima:    %6.2f\n", e.min);
-        printf("Temperatura máxima:    %6.2f\n", e.max);
-        printf("Temperatura média:     %6.2f\n", e.media);
-        printf("Desvio-padrão:         %6.2f\n", e.desvio);
+        printf("Temperatura mínima: %7.2f\n", e.min);
+        printf("Temperatura máxima: %7.2f\n", e.max);
+        printf("Temperatura média:  %7.2f\n", e.media);
+        printf("Desvio-padrão:      %7.2f\n", e.desvio);
     }
 }
 
-FILE *pedirFicheiro(void) {
-    char nomeFich[tamLinha];
+FILE *pedirFicheiro(char nomeFich[tamLinha]) {
     FILE *f = NULL;
 
     while (f == NULL) {
@@ -265,7 +266,6 @@ FILE *pedirFicheiro(void) {
 }
 
 int main(int argc, char *argv[]) {
-
     struct Sensor *sensores = NULL;
     int nSensores = lerSensores(&sensores);
 
@@ -286,7 +286,7 @@ int main(int argc, char *argv[]) {
                 continue;
             }
             ficheirosAbertos++;
-            int estado = lerLeituras(f, &leituras, &n, &cap, sensores, nSensores);
+            int estado = lerLeituras(f, argv[i], &leituras, &n, &cap, sensores, nSensores);
             fclose(f);
             if (estado == -2) {
                 break;
@@ -295,13 +295,14 @@ int main(int argc, char *argv[]) {
     }
 
     if (argc == 1 || ficheirosAbertos == 0) {
-        FILE *f = pedirFicheiro();
+        char nomeFich[tamLinha];
+        FILE *f = pedirFicheiro(nomeFich);
         if (f == NULL) {
             free(leituras);
             free(sensores);
             return 1;
         }
-        int estado = lerLeituras(f, &leituras, &n, &cap, sensores, nSensores);
+        int estado = lerLeituras(f, nomeFich, &leituras, &n, &cap, sensores, nSensores);
         fclose(f);
         if (estado == -1) {
             free(leituras);
